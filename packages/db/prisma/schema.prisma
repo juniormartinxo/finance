@@ -1,0 +1,73 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id           String        @id @default(cuid())
+  name         String
+  taxId        String?       @unique @map("tax_id")
+  transactions Transaction[]
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@map("companies")
+}
+
+model Category {
+  id           String            @id @default(cuid())
+  name         String
+  type         TransactionType
+  color        String?
+  transactions Transaction[]
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  @@map("categories")
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  description       String
+  amount            Decimal           @db.Decimal(15, 2)
+  type              TransactionType
+  dueDate           DateTime          @map("due_date")
+  companyId         String            @map("company_id")
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  categoryId        String?           @map("category_id")
+  category          Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  // Installment fields
+  currentInstallment Int?             @map("current_installment")
+  totalInstallments  Int?             @map("total_installments")
+  parentTransactionId String?         @map("parent_transaction_id")
+  parentTransaction   Transaction?    @relation("Installments", fields: [parentTransactionId], references: [id], onDelete: Cascade)
+  installments        Transaction[]   @relation("Installments")
+
+  // Payment tracking
+  paid              Boolean           @default(false)
+  paymentDate       DateTime?         @map("payment_date")
+
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  @@index([dueDate])
+  @@index([companyId])
+  @@index([type])
+  @@index([paid])
+  @@map("transactions")
+}
+
+enum TransactionType {
+  RECURRING
+  INSTALLMENT
+  ONE_TIME
+
+  @@map("transaction_type")
+}
